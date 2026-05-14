@@ -1,0 +1,47 @@
+{
+  "name": "ai-rough-cut-video",
+  "version": "0.1.0",
+  "description": "Claude Code plugin: ตัด highlight จากคลิปยาวเป็น short (vertical 9:16) พร้อม karaoke subtitle + super + b-roll + face-aware reframe",
+  "author": "ai-rough-cut-video contributors",
+  "license": "MIT",
+  "homepage": "https://github.com/your-org/claude-plugin-ai-rough-cut-video",
+  "requirements": {
+    "claude_code": ">=1.0.0",
+    "system": {
+      "python": ">=3.10",
+      "node": ">=18",
+      "bun": ">=1.0"
+    },
+    "_note_ffmpeg": "ffmpeg and ffprobe are bundled with Remotion 4+ (installed via bun install at plugin root). Invoke via `bunx remotion ffmpeg` / `bunx remotion ffprobe`.",
+    "python_packages": [
+      "fal-client>=0.4",
+      "mediapipe>=0.10",
+      "scenedetect[opencv]>=0.6",
+      "numpy>=1.24",
+      "scipy>=1.11",
+      "requests>=2.31",
+      "jinja2>=3.1",
+      "pyyaml>=6.0"
+    ],
+    "env_vars": {
+      "required": ["FAL_KEY"],
+      "optional": ["REMOTION_TEMP_ROOT", "ELEVENLABS_API_KEY", "UNSPLASH_ACCESS_KEY", "PEXELS_API_KEY"]
+    }
+  },
+  "skills": [
+    "video-highlight",
+    "video-highlight-setup",
+    "video-highlight-update",
+    "video-highlight-uninstall",
+    "video-transcribe",
+    "video-loudness",
+    "video-rank-highlights",
+    "video-jumpcut",
+    "video-subtitle",
+    "video-super",
+    "video-broll-research",
+    "video-reframe",
+    "video-shot-variation",
+    "video-render"
+  ]
+}

@@ -1,0 +1,74 @@
+# Copy to ~/.claude/plugins/ai-rough-cut-video/config.yml and adjust
+# All values shown are defaults
+
+remotion_temp_root: "D:/temp"
+cache_dir: "~/.cache/video-highlight"
+
+transcribe:
+  provider: "wizper"                   # wizper | fal-whisper | elevenlabs
+  language: "th"
+  stage1_max_segment_len: 10   # Wizper API minimum is 10
+  stage1_merge_chunks: false
+
+rank:
+  candidates_per_10min: 4
+  window_min: 10
+  overlap_min: 1.5
+
+hook:
+  duration_sec: 3
+  buffer_before_hook_sec: 0.5
+
+body:
+  target_total_sec: 120
+  snap_to_segment_boundary: true
+
+jumpcut:
+  enabled: true
+  aggressiveness: 2                    # 0-3
+  pause_threshold_sec: 2.0
+
+subtitle:
+  style: "karaoke_pop"
+  font: "Noto Sans Thai Bold"
+  word_pop_scale: 1.6
+  word_pop_duration_ms: 270
+  inactive_opacity: 0.4
+  past_opacity: 0.7
+
+super:
+  per_body_seconds: 10
+  size_multiplier: 2.0
+  color: "#FFD60A"
+  show_duration_sec: 2.5
+  show_lead_sec: 0.3
+
+broll:
+  enabled: true
+  styles_rotation: ["pip_top_center", "cutaway", "split_screen"]
+  min_gap_sec: 4
+  consecutive_force_style: "pip_top_center"
+  show_duration_sec: 2.0
+  asset_strategy:
+    BRAND:   ["simpleicons", "clearbit_logo", "wikimedia", "unsplash"]
+    PERSON:  ["wikipedia_lead_image", "wikimedia"]
+    PLACE:   ["wikimedia", "unsplash_landmark", "pexels"]
+    PRODUCT: ["wikipedia_lead_image", "unsplash"]
+
+reframe:
+  enabled: true
+  face_model: "blazeface"
+  sample_ms: 500
+  adaptive_sampling: true
+  zoom_on_hook: false
+  scenedetect_downscale: 4
+  scenedetect_frame_skip: 5
+
+render:
+  codec: "h264"
+  crf: 18
+  fps: 30
+  width: 1080
+  height: 1920
+  concurrency: 4
+  background: true

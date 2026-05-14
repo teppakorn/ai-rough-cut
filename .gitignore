@@ -1,0 +1,44 @@
+# sessions / outputs
+highlights/
+*.mp4
+*.mp3
+*.wav
+
+# state
+state.json
+.state/
+.log/
+setup.json
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# node
+node_modules/
+bun.lockb
+.bun/
+
+# remotion
+.remotion/
+out/
+
+# editor
+.vscode/
+.idea/
+*.swp
+
+# env
+.env
+.env.local
+
+# os
+.DS_Store
+Thumbs.db
+
+docs
+videos
+highlights

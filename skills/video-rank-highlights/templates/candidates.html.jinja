@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>Highlight Candidates — {{ session_id }}</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --border: #2a2f3a;
+    --text: #e6e8eb;
+    --muted: #8b919c;
+    --accent: #ffd60a;
+    --score-high: #22c55e;
+    --score-mid: #eab308;
+    --score-low: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 32px 80px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0 0 8px; font-size: 24px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    transition: border-color 0.15s;
+  }
+  .card:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(255, 214, 10, 0.2);
+  }
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .card-head label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    cursor: pointer;
+  }
+  .card-head input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+  }
+  .id-tag {
+    background: rgba(255, 214, 10, 0.15);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .type-tag {
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--border);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .type-tag.theme { background: #1e3a5f; color: #93c5fd; }
+  .type-tag.loud { background: #4a2a1e; color: #fdba74; }
+  .theme {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+    flex: 1;
+  }
+  .score {
+    font-weight: 700;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .score.high { color: var(--score-high); }
+  .score.mid { color: var(--score-mid); }
+  .score.low { color: var(--score-low); }
+  .hook-quote {
+    background: rgba(255, 214, 10, 0.08);
+    border-left: 3px solid var(--accent);
+    padding: 8px 12px;
+    border-radius: 4px;
+    margin: 8px 0;
+    font-style: italic;
+    font-size: 14px;
+  }
+  .times {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 8px 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .time-row b { color: var(--text); }
+  .reason {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 8px 0;
+  }
+  .body-summary {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 4px 0;
+    padding: 6px 0;
+    border-top: 1px dashed var(--border);
+  }
+  .preview-btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .btn {
+    background: var(--border);
+    color: var(--text);
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: #353a47; }
+  .footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  #copyBtn {
+    background: var(--accent);
+    color: #000;
+    padding: 10px 20px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  #copyBtn:hover { background: #ffe340; }
+  #result {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  #result.ok { color: var(--score-high); }
+  video {
+    max-width: 100%;
+    border-radius: 6px;
+    background: #000;
+  }
+  .video-hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Highlight Candidates</h1>
+  <div class="meta">
+    session: <b>{{ session_id }}</b>
+    · {{ candidates|length }} candidates
+    · source: <code>{{ source_path }}</code>
+  </div>
+</header>
+
+<div class="grid">
+{% for c in candidates %}
+  <div class="card">
+    <div class="card-head">
+      <label>
+        <input type="checkbox" data-id="{{ c.id }}">
+        <span class="id-tag">#{{ c.id }}</span>
+        <span class="type-tag {{ c.type }}">{{ c.type }}</span>
+        <span class="theme">{{ c.theme }}</span>
+      </label>
+      {% set score_class = "low" %}
+      {% if c.score >= 7 %}{% set score_class = "high" %}
+      {% elif c.score >= 4 %}{% set score_class = "mid" %}
+      {% endif %}
+      <span class="score {{ score_class }}">{{ "%.1f"|format(c.score) }}</span>
+    </div>
+
+    <div class="hook-quote">"{{ c.hook_text }}"</div>
+
+    <div class="times">
+      <div class="time-row">
+        <b>Hook</b><br>
+        {{ "%d:%02d.%01d"|format((c.src_start // 60)|int, (c.src_start % 60)|int, ((c.src_start * 10) % 10)|int) }}
+        → {{ "%d:%02d.%01d"|format((c.src_end // 60)|int, (c.src_end % 60)|int, ((c.src_end * 10) % 10)|int) }}
+        ({{ "%.1f"|format(c.src_end - c.src_start) }}s)
+      </div>
+      <div class="time-row">
+        <b>Body</b><br>
+        {{ "%d:%02d"|format((c.body.src_start // 60)|int, (c.body.src_start % 60)|int) }}
+        → {{ "%d:%02d"|format((c.body.src_end // 60)|int, (c.body.src_end % 60)|int) }}
+        ({{ "%.1f"|format(c.body.duration) }}s)
+      </div>
+    </div>
+
+    <div class="reason">{{ c.reason }}</div>
+
+    {% if c.body.summary %}
+    <div class="body-summary">📝 {{ c.body.summary }}</div>
+    {% endif %}
+
+    <div class="preview-btns">
+      <button class="btn" onclick="previewHook({{ c.id }}, {{ c.src_start }}, {{ c.src_end }})">▶ Hook 3s</button>
+      <button class="btn" onclick="previewBody({{ c.id }}, {{ c.body.src_start }}, {{ c.body.src_end }})">▶ Body</button>
+      <button class="btn" onclick="previewCombo({{ c.id }}, {{ c.body.src_start }}, {{ c.body.src_end }}, {{ c.src_start }}, {{ c.src_end }})">▶ Hook + Body</button>
+    </div>
+
+    <video id="vid-{{ c.id }}" class="video-hidden" controls preload="none">
+      <source src="{{ source_video_relpath }}" type="video/mp4">
+    </video>
+  </div>
+{% endfor %}
+</div>
+
+<div class="footer">
+  <div id="result">เลือก checkbox แล้วกด Copy</div>
+  <button id="copyBtn" class="btn" onclick="copySelection()">📋 Copy selection</button>
+</div>
+
+<script>
+function previewHook(id, start, end) {
+  showAndPlay(id, start, end);
+}
+function previewBody(id, start, end) {
+  showAndPlay(id, start, end);
+}
+function previewCombo(id, bodyStart, bodyEnd, hookStart, hookEnd) {
+  // play hook first, then body
+  const vid = document.getElementById(`vid-${id}`);
+  vid.classList.remove('video-hidden');
+  vid.currentTime = hookStart;
+  vid.play();
+  const handlerHook = () => {
+    if (vid.currentTime >= hookEnd) {
+      vid.pause();
+      vid.removeEventListener('timeupdate', handlerHook);
+      vid.currentTime = bodyStart;
+      vid.play();
+      const handlerBody = () => {
+        if (vid.currentTime >= bodyEnd) {
+          vid.pause();
+          vid.removeEventListener('timeupdate', handlerBody);
+        }
+      };
+      vid.addEventListener('timeupdate', handlerBody);
+    }
+  };
+  vid.addEventListener('timeupdate', handlerHook);
+}
+function showAndPlay(id, start, end) {
+  const vid = document.getElementById(`vid-${id}`);
+  vid.classList.remove('video-hidden');
+  vid.currentTime = start;
+  vid.play();
+  const handler = () => {
+    if (vid.currentTime >= end) {
+      vid.pause();
+      vid.removeEventListener('timeupdate', handler);
+    }
+  };
+  vid.addEventListener('timeupdate', handler);
+}
+function copySelection() {
+  const ids = [...document.querySelectorAll('input[type="checkbox"]:checked')]
+    .map(x => x.dataset.id)
+    .join(', ');
+  if (!ids) {
+    document.getElementById('result').textContent = "⚠️ ยังไม่ได้เลือกอะไรเลย";
+    document.getElementById('result').className = '';
+    return;
+  }
+  const text = `select: ${ids}`;
+  navigator.clipboard.writeText(text).then(() => {
+    const r = document.getElementById('result');
+    r.textContent = `✓ Copied "${text}" — กลับไป paste ใน Claude chat`;
+    r.className = 'ok';
+  }).catch(err => {
+    document.getElementById('result').textContent = "❌ Copy failed: " + err.message;
+  });
+}
+</script>
+</body>
+</html>

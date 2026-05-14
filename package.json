@@ -1,0 +1,10 @@
+{
+  "name": "ai-rough-cut-video-tooling",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plugin-root tooling: brings remotion (which bundles ffmpeg + ffprobe) for stage-1 pipeline. Per-session Remotion projects are scaffolded separately in templates/remotion.",
+  "dependencies": {
+    "remotion": "^4.0.0",
+    "@remotion/renderer": "^4.0.0"
+  }
+}

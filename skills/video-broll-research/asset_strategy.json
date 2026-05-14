@@ -1,0 +1,6 @@
+{
+  "BRAND":   ["simpleicons", "clearbit_logo", "wikimedia", "unsplash"],
+  "PERSON":  ["wikipedia_lead_image", "wikimedia"],
+  "PLACE":   ["wikimedia", "unsplash_landmark", "pexels"],
+  "PRODUCT": ["wikipedia_lead_image", "unsplash"]
+}
