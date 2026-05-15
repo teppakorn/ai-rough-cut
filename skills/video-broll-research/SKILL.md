@@ -93,9 +93,19 @@ Read updated `entities.json`. Build the broll list:
      - Default rotation: `[pip_top_center, cutaway, split_screen]`
 
 6. **Layout reconciliation note:**
-   - PiP top-center sits BELOW the super banner (z-order doesn't conflict)
-   - Cutaway fullscreen still shows super + subtitle on top
+   - PiP top-center sits BELOW the super banner. Images render at **420×420 px**, videos at
+     **540×540 px** (downsized from the legacy 840 px to keep the talking head visible).
+   - Cutaway: video assets cover the FULL 9:16 frame (no thumbnail box). Image assets remain
+     boxed at 85%×75% with `objectFit: contain` so logos stay readable.
    - Split-screen places asset on bottom half (subtitle moves up correspondingly when active)
+
+7. **Video b-roll assets (Pexels Videos provider):**
+   - Use `providers/pexels_video.py::fetch_video(query, out_path, orientation="portrait")`
+     for CONCEPT-type entities (non-NER topic illustrations).
+   - Add concept entries directly to `broll.json` with `style: "cutaway"` so they fill the
+     full frame; image-based BRAND logos stay on `pip_top_center`.
+   - Asset filename must end in `.mp4`/`.webm`/`.mov`/`.m4v` — `Broll.tsx` auto-detects via
+     extension and switches `<Img>` to `<OffthreadVideo muted>`.
 
 Write `<highlight>/broll.json`:
 ```json
@@ -115,6 +125,30 @@ Write `<highlight>/broll.json`:
 ```
 
 Sort by `src_start`.
+
+## ⚠️ Known cost: cutaway b-roll renders ON TOP of main video (waste decode)
+
+`Broll.tsx` cutaway style covers the entire frame (`<AbsoluteFill>` with the b-roll's
+blurred bg + crisp fg), but `Highlight.tsx` still keeps `<AudioStitched>` (main video)
+rendering as a sibling — so Chrome decodes + reframes + paints the main video for those
+frames even though it's 100% covered by the cutaway. Per-frame waste:
+
+- Main source decode (1280×720 → reframe → 1080×1920)
+- Face-track interpolation math + CSS apply
+- All for pixels that won't be seen
+
+Measured impact (h8 profile, May 2026): cutaway frames render ~3× slower than no-broll
+frames (~1.94 sec/frame vs ~0.65 sec/frame at concurrency 4).
+
+**Mitigation (not yet implemented — TODO):** when emitting a cutaway-style b-roll, the
+renderer should signal `Highlight.tsx` to hide `<AudioStitched>` for that frame range
+(set width/height/opacity to 0 like trina-solar's HeyGen-audio-only trick). Audio still
+plays because Remotion's audio extraction is independent of the visual element size.
+
+For now, prefer:
+- `pip_top_center` over `cutaway` when main video face is the focal point (PiP only covers
+  a portion, so the wasted main render is at least visible)
+- Use cutaway sparingly (1-2 per highlight) for video assets to keep total render cost down
 
 ## Phase 4: state update
 

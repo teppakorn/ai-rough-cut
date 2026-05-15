@@ -54,6 +54,19 @@ def main() -> int:
     print(f"[render] running: {' '.join(cmd)}", file=sys.stderr)
     print(f"[render] cwd: {remotion_dir}", file=sys.stderr)
 
+    # Slice mode: props.path points at /h<ID>_slice.mp4, so source.mp4 in public/ is unused
+    # but Remotion's bundler still copies it (~290MB → ~613MB depending on source). Park it
+    # out of public/ during render to skip the bundle copy. Mirrors hybrid_render.py's logic.
+    slice_map = session / "highlights" / hid / "slice_map.json"
+    public_source = remotion_dir / "public" / "source.mp4"
+    parked: Path | None = None
+    if slice_map.exists() and public_source.exists():
+        parked = remotion_dir.parent / "_source_parked.mp4"
+        if parked.exists():
+            parked.unlink()
+        public_source.rename(parked)
+        print(f"[render] parked source.mp4 → {parked} (slice mode, skips bundle copy)", file=sys.stderr)
+
     try:
         subprocess.run(cmd, cwd=str(remotion_dir), check=True)
     except subprocess.CalledProcessError as e:
@@ -62,6 +75,10 @@ def main() -> int:
     except FileNotFoundError:
         print("ERROR: bunx not found in PATH (install bun: https://bun.sh)", file=sys.stderr)
         return 1
+    finally:
+        if parked and parked.exists():
+            parked.rename(public_source)
+            print(f"[render] restored {public_source}", file=sys.stderr)
 
     if output_path.exists():
         size_mb = output_path.stat().st_size / (1024 * 1024)

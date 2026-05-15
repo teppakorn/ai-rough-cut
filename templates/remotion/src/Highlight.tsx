@@ -33,6 +33,13 @@ export const propsSchema = z.object({
   broll: z.array(brollSchema).default([]),
   reframe: reframeSchema.nullable().default(null),
   shots: z.array(shotSchema).default([]),
+  /**
+   * Render mode:
+   * - "full" (default): main video + all overlays composited together.
+   * - "overlay_only": skip main video & shot variation; render ONLY subtitle/super/broll on
+   *   transparent bg. Used by the hybrid render pipeline (Option B in video-render SKILL.md).
+   */
+  mode: z.enum(["full", "overlay_only"]).default("full"),
 });
 
 export type HighlightProps = z.infer<typeof propsSchema>;
@@ -54,20 +61,24 @@ export const defaultProps: HighlightProps = {
   broll: [],
   reframe: null,
   shots: [],
+  mode: "full",
 };
 
 export const Highlight: React.FC<HighlightProps> = (props) => {
-  const { source, subtitle, super: supers, broll, reframe, shots } = props;
+  const { source, subtitle, super: supers, broll, reframe, shots, mode } = props;
+  const isOverlayOnly = mode === "overlay_only";
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#000" }}>
-      {/* Video with audio map + shot variation */}
-      <AudioStitched
-        sourcePath={source.path}
-        audioMap={source.audioMap}
-        reframe={reframe}
-        shots={shots}
-      />
+    <AbsoluteFill style={{ backgroundColor: isOverlayOnly ? "transparent" : "#000" }}>
+      {/* Main video — skipped in overlay_only mode (ffmpeg handles it in Option B hybrid) */}
+      {!isOverlayOnly && (
+        <AudioStitched
+          sourcePath={source.path}
+          audioMap={source.audioMap}
+          reframe={reframe}
+          shots={shots}
+        />
+      )}
 
       {/* Broll layer */}
       {broll.map((b, i) => (

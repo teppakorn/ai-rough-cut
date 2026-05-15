@@ -106,6 +106,23 @@ This is done by reading + rewriting `crop.json` in Python. Or just add a `zoom_f
 - All keyframes lie within their scene's range
 - `crop_width × crop_height` matches target aspect ratio (default 9:16)
 
+## Shot-zoom + clamping contract (ReframedVideo.tsx)
+
+When the shot variation track applies `medium_out` (zoom 0.75), `cw`/`ch` are divided by
+the effective zoom and then clamped to source bounds. If the resulting crop window is
+wider than `crop_width × (outH/outW)`, scaling by `outW/cw` alone leaves the output's
+bottom (and/or top) black. The renderer therefore uses:
+
+```ts
+const scale = Math.max(outW / cw, outH / ch);
+const offsetX = outW / 2 - (cx + cw / 2) * scale;
+const offsetY = outH / 2 - (cy + ch / 2) * scale;
+```
+
+This guarantees the crop center stays in the middle of the output viewport and that no
+black margin appears regardless of shot zoom. Do not revert to the simpler `outW/cw`
+formula.
+
 ## Output schema example
 
 ```json

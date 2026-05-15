@@ -79,8 +79,9 @@ export const Super: React.FC<SuperProps> = ({
             textShadow: "0 4px 16px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.9)",
             WebkitTextStroke: "3px #000",
             paintOrder: "stroke fill",
-            // wrap long text to a new line so it never overflows the frame width
-            whiteSpace: "normal",
+            // wrap long text to a new line so it never overflows the frame width;
+            // pre-wrap also honors explicit \n in the source text (used for multi-line hook supers).
+            whiteSpace: "pre-wrap",
             wordBreak: "break-word",
           }}
         >

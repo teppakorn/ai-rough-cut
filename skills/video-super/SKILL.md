@@ -33,12 +33,22 @@ Examples:
 
 ## Step 2: pick hook super (Claude reasoning)
 
-Read the hook's text (words within hook range). Distill to a 3-7 word headline that:
-- Captures the punchline
-- Is grammatically standalone
-- Uses canonical entity spellings
+The hook super is the **full hook utterance, multi-line**, displayed for the ENTIRE hook playback.
+It must read as the speaker's actual line — not a distillation — because the viewer's first
+moments decide whether they keep watching. Long sentences are fine; the renderer wraps with
+`whiteSpace: pre-wrap`, so honor manual `\n` for clean line breaks.
 
-The hook super's `src_start` = `hook.src_start - show_lead_sec`, `src_end` = `hook.src_start + min(2.5, hook_dur)`.
+- `text`: the full hook utterance. Split into 3-5 visual lines using `\n` so each line is
+  short enough to fit the 92%-width container at the chosen `size_multiplier`. Drop filler
+  particles ("นะครับ", "อะ") only if they make the line wrap awkwardly. Use canonical brand
+  spellings.
+- `size_multiplier`: typically **1.4-1.6** for the hook super (smaller than body supers so
+  a 4-line wrap fits without overflow). Body supers stay at 2.0.
+- `src_start` = `hook.src_start` (must land INSIDE the hook audioMap segment; do NOT
+  subtract `show_lead_sec` here, or compose will drop the super when it falls in the
+  pre-hook gap between body.src_end and hook.src_start).
+- `src_end` = `hook.src_end - 0.5` (keep visible to the very last beat).
+- `is_hook_super`: true.
 
 ## Step 3: pick body supers (Claude reasoning)
 

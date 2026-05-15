@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Video, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, OffthreadVideo, Video, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod";
 
 export const cropKeyframeSchema = z.object({
@@ -30,7 +30,9 @@ export type ReframeProps = z.infer<typeof reframeSchema>;
 export const shotSchema = z.object({
   render_start_frame: z.number(),
   render_end_frame: z.number(),
-  shot: z.enum(["default", "close_in", "medium_out", "wide_full"]),
+  shot: z.enum(["default", "close_in", "medium_out", "wide_full", "split_top_broll"]),
+  /** Asset path for split_top_broll — public-relative URL like "/assets/foo.mp4" */
+  broll_asset: z.string().optional(),
 });
 
 export type ShotProps = z.infer<typeof shotSchema>;
@@ -68,6 +70,11 @@ function findActiveShot(shots: ShotProps[] | undefined, frame: number): ShotProp
     (x) => frame >= x.render_start_frame && frame < x.render_end_frame,
   );
   return s?.shot ?? "default";
+}
+
+function findActiveShotEntry(shots: ShotProps[] | undefined, frame: number): ShotProps | null {
+  if (!shots) return null;
+  return shots.find((x) => frame >= x.render_start_frame && frame < x.render_end_frame) ?? null;
 }
 
 function interpolateKeyframes(
@@ -108,7 +115,64 @@ export const ReframedVideo: React.FC<Props> = ({
   const { width: outW, height: outH } = useVideoConfig();
   const absFrame = frame + absoluteFrameOffset;
 
-  const activeShot = findActiveShot(shots, absFrame);
+  const activeShotEntry = findActiveShotEntry(shots, absFrame);
+  const activeShot: ShotProps["shot"] = activeShotEntry?.shot ?? "default";
+
+  // ─── SPLIT_TOP_BROLL: top half = video footage, bottom half = main talking head (cropped)
+  if (activeShot === "split_top_broll" && activeShotEntry?.broll_asset && reframe) {
+    const brollSrc = /^https?:\/\//.test(activeShotEntry.broll_asset)
+      ? activeShotEntry.broll_asset
+      : staticFile(activeShotEntry.broll_asset);
+    // Compute the same crop logic but scale to fit the BOTTOM HALF only (outH/2 instead of outH).
+    const { src_width, src_height, crop_width, crop_height } = reframe;
+    const scene = findActiveScene(reframe.scenes, absFrame);
+    const center = scene
+      ? interpolateKeyframes(scene.keyframes, absFrame)
+      : { x: src_width / 2, y: src_height / 2, zoom: 1.0 };
+    const effectiveZoom = center.zoom;
+    let cw = crop_width / effectiveZoom;
+    let ch = crop_height / effectiveZoom;
+    if (cw > src_width) cw = src_width;
+    if (ch > src_height) ch = src_height;
+    let cx = center.x - cw / 2;
+    let cy = center.y - ch / 2;
+    cx = Math.max(0, Math.min(cx, src_width - cw));
+    cy = Math.max(0, Math.min(cy, src_height - ch));
+    const halfH = outH / 2;
+    const scale = Math.max(outW / cw, halfH / ch);
+    const videoScreenW = src_width * scale;
+    const videoScreenH = src_height * scale;
+    const offsetX = outW / 2 - (cx + cw / 2) * scale;
+    const offsetY = halfH / 2 - (cy + ch / 2) * scale; // center within bottom half
+
+    return (
+      <AbsoluteFill style={{ backgroundColor: "#000" }}>
+        {/* Top half: video b-roll, cover */}
+        <div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: halfH, overflow: "hidden" }}>
+          <OffthreadVideo
+            src={brollSrc}
+            muted
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        </div>
+        {/* Bottom half: cropped main video */}
+        <div style={{ position: "absolute", top: halfH, left: 0, width: "100%", height: halfH, overflow: "hidden" }}>
+          <Video
+            src={src}
+            startFrom={startFromFrame}
+            endAt={endAtFrame}
+            style={{
+              position: "absolute",
+              width: videoScreenW,
+              height: videoScreenH,
+              left: offsetX,
+              top: offsetY,
+            }}
+          />
+        </div>
+      </AbsoluteFill>
+    );
+  }
 
   // ─── WIDE_FULL: show entire source frame fit-to-width with blurred bg
   if (activeShot === "wide_full") {
@@ -181,12 +245,15 @@ export const ReframedVideo: React.FC<Props> = ({
   cx = Math.max(0, Math.min(cx, src_width - cw));
   cy = Math.max(0, Math.min(cy, src_height - ch));
 
-  // scale video so crop window maps to output width
-  const scale = outW / cw;
+  // Scale must cover BOTH dimensions of the output, so we use max(outW/cw, outH/ch).
+  // Using only outW/cw can leave the bottom black when the crop window is wider than tall
+  // (e.g. shot=medium_out clamps ch to src_height and the resulting aspect is wider than 9:16).
+  const scale = Math.max(outW / cw, outH / ch);
   const videoScreenW = src_width * scale;
   const videoScreenH = src_height * scale;
-  const offsetX = -cx * scale;
-  const offsetY = -cy * scale;
+  // Recompute offsets so the crop center stays in the middle of the output viewport.
+  const offsetX = outW / 2 - (cx + cw / 2) * scale;
+  const offsetY = outH / 2 - (cy + ch / 2) * scale;
 
   return (
     <div
