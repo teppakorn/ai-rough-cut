@@ -1,9 +1,18 @@
 ---
 name: video-broll-research
-description: Extract named entities (BRAND, PERSON, PLACE, PRODUCT) from a word-level transcript via Claude reasoning, download representative images from layered sources (Simple Icons / Clearbit / Wikipedia / Wikimedia / Unsplash / Pexels), and plan placement timing with rotating styles (PiP top-center, cutaway, split-screen). Use after Stage 2 transcription.
+description: LEGACY placement phase — superseded by video-scene-plan for new highlights. Extracts named entities (BRAND, PERSON, PLACE, PRODUCT) from a word-level transcript via Claude reasoning, downloads representative images from layered sources (Simple Icons / Clearbit / Wikipedia / Wikimedia / Unsplash / Pexels), and plans placement timing with rotating styles (PiP top-center, cutaway, split-screen). The provider modules (providers/pexels_video.py, scripts/fetch_assets.py) remain shared infrastructure used by video-scene-plan. Use the full three-phase flow only when rebuilding pre-scene-plan highlights or when entity-based PiP logos are needed on top of a scene-plan output.
 ---
 
 # video-broll-research
+
+> **⚠ LEGACY (placement phase only)**: For NEW highlights the
+> [`video-scene-plan`](../video-scene-plan/SKILL.md) skill owns CONCEPT-style footage
+> placement (cutaway / split-screen / split-top). The asset-fetching utilities here
+> (`providers/pexels_video.py`, `scripts/fetch_assets.py`, `asset_strategy.json`) are
+> still alive and are imported by `video-scene-plan/scripts/build_scene_plan.py`.
+> The three-phase flow below is preserved so highlights built before scene-plan
+> (h6/h8/h12/h15) regenerate identically; it's also still the only path for
+> entity-based PiP logos (Facebook/YouTube/etc.) until scene-plan grows a PiP layer.
 
 Three-phase: NER (Claude reasoning) → asset fetch (Python script) → placement plan (Claude reasoning).
 

@@ -1,9 +1,16 @@
 ---
 name: video-shot-variation
-description: Add cinematic shot variation to a highlight — every 5 seconds the framing switches between four discrete shot types (wide_full / medium_out / close_in / split_top_broll) so the clip never feels like a static talking-head. Operates on body only (hook keeps default tight crop). Runs AFTER video-reframe (which provides the base face-tracked crop trajectory) and AFTER video-broll-research (which provides the pool of video b-roll assets used by split_top_broll). Outputs shots.json with src-time segments + shot type per segment. Consumed by compose.py to embed in props.json; ReframedVideo.tsx applies the shot override on top of the base crop.
+description: LEGACY — superseded by video-scene-plan for new highlights. Adds cinematic shot variation by chopping the body into fixed 5-second segments and randomly rotating between four shot types (wide_full / medium_out / close_in / split_top_broll). Preserved so existing highlights (h6/h8/h12/h15) can still be rebuilt bit-for-bit. Runs AFTER video-reframe and AFTER video-broll-research. Outputs shots.json with src-time segments + shot type per segment. Consumed by compose.py to embed in props.json; ReframedVideo.tsx applies the shot override on top of the base crop.
 ---
 
 # video-shot-variation
+
+> **⚠ LEGACY**: For NEW highlights use [`video-scene-plan`](../video-scene-plan/SKILL.md)
+> instead. That skill makes the shot decision content-aware (Claude reasons over the
+> transcript, picks ~15-22 semantic scenes, and decides style + zoom + footage per
+> scene) and emits a `shots.json` that's byte-compatible with what this skill produces.
+> `video-shot-variation` is kept untouched so highlights built before scene-plan
+> (h6/h8/h12/h15) can still be regenerated.
 
 Produce a `shots.json` track that adds cinematic variation to the per-frame crop trajectory.
 

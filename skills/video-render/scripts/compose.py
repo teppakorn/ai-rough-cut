@@ -331,6 +331,9 @@ def main() -> int:
         # Pass through broll_asset for split_top_broll (top=footage, bottom=main).
         if s.get("broll_asset"):
             entry["broll_asset"] = s["broll_asset"]
+        # Pass through main_zoom for split_top_broll (zooms the bottom-half main video).
+        if s.get("main_zoom") is not None:
+            entry["main_zoom"] = s["main_zoom"]
         shots_out.append(entry)
 
     # Props audioMap: linear single segment in slice mode (Remotion plays slice 0→end

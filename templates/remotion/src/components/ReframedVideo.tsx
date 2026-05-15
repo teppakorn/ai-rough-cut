@@ -33,6 +33,12 @@ export const shotSchema = z.object({
   shot: z.enum(["default", "close_in", "medium_out", "wide_full", "split_top_broll"]),
   /** Asset path for split_top_broll — public-relative URL like "/assets/foo.mp4" */
   broll_asset: z.string().optional(),
+  /**
+   * Zoom multiplier applied to the main-video half of split_top_broll. Stacks on top of
+   * the base face-tracked zoom. Default 1.0 (= base crop). Examples: 1.3 ≈ close_in,
+   * 0.75 ≈ medium_out. Ignored for other shot types.
+   */
+  main_zoom: z.number().optional(),
 });
 
 export type ShotProps = z.infer<typeof shotSchema>;
@@ -129,7 +135,10 @@ export const ReframedVideo: React.FC<Props> = ({
     const center = scene
       ? interpolateKeyframes(scene.keyframes, absFrame)
       : { x: src_width / 2, y: src_height / 2, zoom: 1.0 };
-    const effectiveZoom = center.zoom;
+    // main_zoom lets a scene_plan footage_top_half scene zoom the bottom-half main video
+    // (default 1.0 = legacy behavior; 1.3 ≈ close_in, 0.75 ≈ medium_out).
+    const mainZoom = activeShotEntry.main_zoom ?? 1.0;
+    const effectiveZoom = center.zoom * mainZoom;
     let cw = crop_width / effectiveZoom;
     let ch = crop_height / effectiveZoom;
     if (cw > src_width) cw = src_width;

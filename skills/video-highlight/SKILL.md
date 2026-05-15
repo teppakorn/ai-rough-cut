@@ -139,16 +139,17 @@ When user replies "select: 1, 5, 12":
 For each `h<ID>` (serial across highlights — each does many steps):
 
 1. **transcribe_stage2** — invoke `video-transcribe` with `--word --slice <body.start> <hook.end>`
-2. **broll_research** — invoke `video-broll-research` (Claude NER reads words.json + fetches assets)
-3. **In parallel** invoke (use parallel Agent calls if context allows, otherwise serial):
+2. **In parallel** invoke (use parallel Agent calls if context allows, otherwise serial):
    - `video-jumpcut`
    - `video-subtitle`
    - `video-super`
    - `video-reframe`
-4. **video-shot-variation** — runs after `video-reframe` is done (needs hook/body times; reads `crop.json` for sanity but doesn't depend on its content). Produces `shots.json` — 5-sec cinematic shot rotation track (wide_full / medium_out / close_in, no consecutive repeats).
-5. **compose** — run `video-render/scripts/compose.py` to build props.json (now also embeds `shots`)
+3. **video-scene-plan** — runs after `video-reframe` and `video-subtitle`. Claude reads `words.json` + body/hook range, produces `scene_plan.json` with ~15-22 semantically meaningful scenes (each picks style ∈ `{main_only, footage_full, footage_top_half, footage_bottom_half}` + main-video zoom + optional Pexels footage query). The skill's `build_scene_plan.py` validates, fetches any missing footage from Pexels, mirrors assets into `remotion/public/assets/`, and emits the legacy `shots.json` + `broll.json` files so `compose.py` reads them unchanged.
+4. **compose** — run `video-render/scripts/compose.py` to build props.json (reads `shots.json` + `broll.json` produced by step 3).
 
 Update state after each sub-step.
+
+**Legacy path (h6/h8/h12/h15 only):** those highlights were built before `video-scene-plan` existed. Their `shots.json` came from `video-shot-variation/build_shots.py` (every-5s random rotation) and their `broll.json` came from `video-broll-research` (entity NER → asset fetch → placement plan). Both legacy skills are preserved untouched so those highlights still rebuild bit-for-bit. New highlights MUST use `video-scene-plan`.
 
 ### Step 10-12: Scaffold + Studio + render pause
 
@@ -181,12 +182,39 @@ When user says "render h1" or "render all":
 1. Parse target IDs
 2. For each ID (serial across):
    - Update state.steps.h<ID>.render = running
-   - Run `video-render` script in background:
+   - Pick the pipeline based on the highlight's data shape — full decision matrix is in
+     [video-render/SKILL.md § Step 5](../video-render/SKILL.md). Short version:
+
+     **Default (any highlight produced by `video-scene-plan` — i.e. all new highlights):**
+     Option C scene-precut. ~1.6-1.8× faster than the legacy full Remotion path and
+     preserves every scene-plan style + `main_zoom`. Required: `scene_plan.json` present.
      ```sh
-     cd ./highlights/<session>/remotion
-     bunx remotion render Highlight ../highlights/h<ID>/output.mp4 \
-       --props=../highlights/h<ID>/props.json
+     python <plugin_root>/skills/video-render/scripts/scene_precut_render.py \
+       --session <session> --highlight-id h<ID> \
+       --candidates <session>/candidates.json \
+       --fps 30 --width 1080 --height 1920 --crf 18
      ```
+
+     **Fallback A (pixel-perfect parity):** Use Option A full Remotion when the user
+     reports a visible difference between scene-precut output and the React preview
+     (cutaway blur, wide_full blur sigma, etc.). Slow but matches Studio exactly.
+     ```powershell
+     $env:TMP = "D:/temp"; $env:TEMP = "D:/temp"; $env:TMPDIR = "D:/temp"
+     cd <session>/remotion
+     bunx remotion render h<ID> ../highlights/h<ID>/output.mp4 `
+       --props=../highlights/h<ID>/props.json `
+       --codec h264 --crf 18 --pixel-format yuv420p --concurrency 4
+     ```
+
+     **Fallback B (legacy):** Only for pre-scene-plan highlights (h6/h8/h12/h15 in the
+     80-20 session) that need re-rendering with the faster path AND don't need shot
+     variations. New highlights should never land here.
+     ```sh
+     python <plugin_root>/skills/video-render/scripts/hybrid_render.py \
+       --session <session> --highlight-id h<ID> \
+       --candidates <session>/candidates.json
+     ```
+
    - Use Bash `run_in_background: true`
    - Monitor completion (poll or wait for background notification)
 3. On render done, update state, report file size + duration

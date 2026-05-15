@@ -94,13 +94,86 @@ preview แต่ละ highlight ใน Studio แล้วบอก "render h1
 
 ## Step 5: render trigger
 
-Pick one of two pipelines per highlight. Default is **Option B Hybrid** unless the highlight
-needs shot variations (wide_full / split_top_broll / close_in / medium_out) — those only
-work in Option A.
+Three pipelines, in order of preference:
 
-### Option A — Full Remotion render (slow, all features)
+1. **Option C — Scene-precut (default)** — ffmpeg per-scene main + Remotion overlay-only
+   + ffmpeg composite. Preserves every scene-plan style and `main_zoom`. ~1.6-1.8× faster
+   than Option A in measured benchmarks (h2: 31 min, h3: 28 min vs h14 Option A: 50 min,
+   for similar ~120 s clips). **Requires `scene_plan.json` — produced by `video-scene-plan`
+   for all new highlights.**
+2. **Option A — Full Remotion** — fallback when pixel-perfect parity with React/Chrome
+   rendering is needed (e.g. debugging a `wide_full` blur that looks subtly different in
+   Option C). Slow, all features.
+3. **Option B — Hybrid (legacy)** — superseded by Option C. Same architecture but coarser
+   granularity (no shot variations). Kept for highlights built before `video-scene-plan`
+   existed (h6/h8/h12/h15) when those need to be re-rendered with the faster ffmpeg path.
 
-When user says "render h1 full" or for highlights with shot variations:
+### Option C — Scene-precut render (default for highlights with `scene_plan.json`)
+
+```sh
+python <plugin_root>/skills/video-render/scripts/scene_precut_render.py \
+  --session <session> \
+  --highlight-id h<ID> \
+  --candidates <session>/candidates.json \
+  --fps 30 --width 1080 --height 1920 --crf 18 \
+  [--skip-overlay]            # stop after ffmpeg main pass, skip Remotion overlay (smoke-test)
+  [--keep-intermediate]       # keep _scene_NNN.mp4 / _precut_main.mp4 / _precut_overlay.mov
+```
+
+Pipeline (per highlight):
+
+1. **ffmpeg per-scene** — one invocation per scene from `scene_plan.json`. Filter graph
+   chosen by `style + zoom`:
+   - `main_only / default | close | medium` → `scale ➜ crop` to 1080×1920 with zoom multiplier
+   - `main_only / wide` → split → blurred-bg cover + fit-to-width foreground
+   - `footage_full` → footage stream-looped, blurred-bg cover + crisp cover foreground.
+     **Main video is NOT decoded** for these scenes (the measured 3× cutaway-slowdown in
+     Option A disappears here).
+   - `footage_top_half` → `vstack(footage scaled to 1080×960, main cropped + scaled to
+     1080×960 with `main_zoom` multiplier)`
+   - `footage_bottom_half` → main rendered as full 1080×1920 with its own shot variant,
+     then `overlay(footage cover at y=960)` for bottom half
+2. **ffmpeg concat** all `_scene_NNN.mp4` files (stream copy, ~1 s)
+3. **ffmpeg mux audio** — pull audio from `h<ID>_slice.mp4` (which carries the original
+   hook+body audio in render order)
+4. **Remotion overlay-only** (`mode: "overlay_only"`) — render subtitle + super + PiP
+   brolls on a transparent ProRes 4444 mov. `source.mp4` is parked out of `public/` first
+   to skip the 613 MB bundle copy. **This is the bottleneck of the whole pipeline** —
+   typically 60-65 % of render time because Chrome's per-frame layout/paint/composite +
+   spring-animation calculations can't be avoided for the text overlays.
+5. **ffmpeg composite** — `overlay` filter combines the ffmpeg main video with the
+   transparent Remotion overlay → `output_scene_precut.mp4`. Decoding the ProRes 4444
+   alpha track is heavier than expected (~20-25 % of render time).
+
+Shares `ffmpeg_full_path()`, the source-park trick, and the overlay-only Remotion
+pattern with `hybrid_render.py` (Option B).
+
+**Measured render times** (1080×1920, ~118 s clips, concurrency 4):
+
+| Highlight | Scenes | ffmpeg main | Remotion overlay | composite | TOTAL |
+|---|---|---|---|---|---|
+| h2 | 20 | 3 min 54 s | 20 min 16 s | 7 min | **31 min 21 s** |
+| h3 | 18 | 3 min 9 s | 17 min 56 s | 6 min 40 s | **27 min 55 s** |
+
+Compare to Option A on similar clip (h14, 24 shot rotations, 119 s): **49 min 36 s**.
+
+**Known limitations** (file a fallback to Option A if any of these matter for your case):
+
+- Face-track within a scene uses the MEAN of in-scene keyframes (same trade-off as
+  `hybrid_render.py` — a deeply-nested piecewise expression hits ffmpeg's parser depth
+  limit around 50-100 levels).
+- `wide_full`'s blur (`gblur sigma=24`) and `cutaway` blur (`sigma=20`) are approximations
+  of the CSS `blur(48px)` / `blur(40px)` values. Visually close, not bit-identical.
+- Footage assets shorter than their scene are looped via `-stream_loop -1`. Asset
+  length ≥ scene length is recommended for the cleanest result.
+- `--skip-overlay` smoke-tests the filter graphs in ~3-4 min without the slow Chrome
+  overlay pass. Useful when iterating on scene_plan choices.
+
+### Option A — Full Remotion render (fallback for pixel-perfect parity)
+
+Use when Option C's filter-graph approximations aren't acceptable for a specific highlight
+(rare). All features, slowest path. Required for any pre-`video-scene-plan` highlight that
+lacks a `scene_plan.json` AND uses shot variations.
 
 ```powershell
 $env:TMP = "D:/temp"; $env:TEMP = "D:/temp"; $env:TMPDIR = "D:/temp"
@@ -127,9 +200,9 @@ space; with several concurrent or orphaned renders this is near-guaranteed. Alwa
 `TMP/TEMP/TMPDIR` to a path on the data drive before invoking `bunx remotion render`.
 
 Per-frame cost = high (Chrome renders main video + all overlays per frame).
-Measured for a 119s, 1080×1920, 24-shot clip with 7 split_top_broll + 7 wide_full: **~38 min**.
+Measured for h14 (119 s, 1080×1920, 24-shot clip with shot variations): **49 min 36 s**.
 
-### Option B — Hybrid render (default, ~2-4× faster, no shot variations)
+### Option B — Hybrid render (legacy, no shot variations)
 
 When user says "render h1" or "render all" (default), use the hybrid pipeline:
 
